@@ -2,6 +2,12 @@
 
 const COLORS = ['#6366F1', '#FB7185', '#34D399', '#FBBF24', '#38BDF8', '#A78BFA']
 
+// Table geometry — shared with ChartCard so the React header overlay lines up
+// exactly with Plotly's (invisible) header band and rows. Must stay in sync.
+export const TABLE_HEADER_HEIGHT = 50 // px reserved for Plotly's header row
+export const TABLE_ROW_HEIGHT    = 44  // px per data row (cells.height)
+
+
 // ─── Filters ────────────────────────────────────────────────────────────────
 
 function applyFilters(rows, filters) {
@@ -70,16 +76,18 @@ function buildLayout({ isPie = false, showLegend = false, barmode } = {}) {
     font: { family: 'Inter, system-ui, sans-serif', size: 11, color: '#78716C' },
     margin: isPie
       ? { l: 10, r: 10, t: 10, b: 10 }
-      : { l: 50, r: 16, t: 10, b: 44 },
+      : { l: 50, r: 24, t: 10, b: 56 },
     showlegend: showLegend,
     legend: { orientation: 'h', y: -0.28, font: { size: 11 } },
     xaxis: {
       gridcolor: '#F5F5F4', linecolor: '#E7E5E4',
       zeroline: false, tickfont: { size: 10 },
+      automargin: true,
     },
     yaxis: {
       gridcolor: '#F5F5F4', linecolor: '#E7E5E4',
       zeroline: false, tickfont: { size: 10 }, tickformat: ',.0f',
+      automargin: true,
     },
     colorway: COLORS,
     bargap: 0.35,
@@ -91,35 +99,115 @@ function buildLayout({ isPie = false, showLegend = false, barmode } = {}) {
 
 // ─── Table builder ───────────────────────────────────────────────────────────
 
-function buildTableTraces(rows, chartConfig) {
-  const cols = chartConfig.columns?.length
-    ? chartConfig.columns
-    : Object.keys(rows[0] || {})
-  const displayed = rows.slice(0, 50)
+function colLabel(col) {
+  return col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+}
+
+function colWidth(col, sample) {
+  if (col === 'date') return 110
+  if (['region', 'channel'].includes(col)) return 80
+  if (['country', 'customer_segment'].includes(col)) return 110
+  if (['product_category', 'product_name', 'sales_rep'].includes(col)) return 130
+  if (typeof sample === 'number') return 100
+  return 100
+}
+
+function makeTable(headers, cellArrays, widths) {
+  const totalWidth = widths.reduce((a, b) => a + b, 0)
+  // A half-grid card is ~600 px. If the natural column total fits, let Plotly
+  // fill the container (autosize). Only lock to a fixed width when the table
+  // genuinely needs to overflow and scroll.
+  const needsScroll = totalWidth > 500
   return {
     traces: [{
       type: 'table',
+      columnwidth: widths,
       header: {
-        values: cols.map(c => `<b>${c}</b>`),
-        fill: { color: '#F5F5F4' },
-        font: { family: 'Inter, system-ui, sans-serif', size: 11, color: '#1C1917' },
-        align: 'left',
-        line: { width: 1, color: '#E7E5E4' },
+        // Values kept so ChartCard can read column names for the React SortHeader.
+        // Header is invisible (transparent, zero-size font) but reserves a KNOWN
+        // height so the React overlay can be pulled up to cover it exactly.
+        values: headers.map(h => `<b>${h}</b>`),
+        fill:   { color: 'rgba(0,0,0,0)' },
+        font:   { family: 'Inter, system-ui, sans-serif', size: 0, color: 'transparent' },
+        align:  'left',
+        height: TABLE_HEADER_HEIGHT,
+        line:   { width: 0, color: 'transparent' },
       },
       cells: {
-        values: cols.map(c => displayed.map(r => r[c])),
-        fill: { color: 'white' },
-        font: { family: 'Inter, system-ui, sans-serif', size: 11, color: '#44403C' },
-        align: 'left',
-        line: { width: 1, color: '#F5F5F4' },
+        values: cellArrays,
+        fill:   { color: [['white', '#FAFAF9']] },
+        font:   { family: 'Inter, system-ui, sans-serif', size: 12, color: '#44403C' },
+        align:  'left',
+        height: TABLE_ROW_HEIGHT,
+        line:   { width: 1, color: '#F5F5F4' },
       },
     }],
     layout: {
-      autosize: true,
+      autosize: !needsScroll,
+      ...(needsScroll ? { width: totalWidth } : {}),
       paper_bgcolor: 'rgba(0,0,0,0)',
       margin: { l: 0, r: 0, t: 0, b: 0 },
     },
   }
+}
+
+function buildTableTraces(rows, chartConfig) {
+  const { measure, groupBy: groupByCol, splitBy, agg = 'sum', dateGranularity, columns } = chartConfig
+  const sample = rows[0] || {}
+
+  // ── Explicit column list → raw rows ──────────────────────────────────────
+  if (columns?.length) {
+    const displayed = rows.slice(0, 50)
+    return makeTable(
+      columns.map(colLabel),
+      columns.map(c => displayed.map(r => typeof r[c] === 'number' ? r[c].toLocaleString() : (r[c] ?? ''))),
+      columns.map(c => colWidth(c, sample[c])),
+    )
+  }
+
+  // ── Aggregated table: measure + groupBy (same logic as bar/line) ──────────
+  if (measure && groupByCol) {
+    const aggLabel = { sum: 'Total', avg: 'Average', count: 'Count' }[agg] ?? 'Total'
+    const allKeys  = [...new Set(rows.map(r => getKey(r, groupByCol, dateGranularity)))].sort()
+
+    if (splitBy) {
+      // Pivot: groupBy column + one column per split value
+      const splitVals  = [...new Set(rows.map(r => r[splitBy]))].sort()
+      const headers    = [colLabel(groupByCol), ...splitVals.map(v => `${v}`)]
+      const cellArrays = [
+        allKeys,
+        ...splitVals.map(sv => {
+          const subset  = rows.filter(r => r[splitBy] === sv)
+          const grouped = groupRows(subset, groupByCol, dateGranularity)
+          return allKeys.map(k =>
+            aggregateValues((grouped[k] || []).map(r => Number(r[measure]) || 0), agg).toLocaleString()
+          )
+        }),
+      ]
+      const widths = [colWidth(groupByCol, sample[groupByCol]), ...splitVals.map(() => 100)]
+      return makeTable(headers, cellArrays, widths)
+    }
+
+    // Simple 2-column: groupBy | aggLabel Measure
+    const grouped = groupRows(rows, groupByCol, dateGranularity)
+    const values  = allKeys.map(k =>
+      aggregateValues(grouped[k].map(r => Number(r[measure]) || 0), agg).toLocaleString()
+    )
+    return makeTable(
+      [colLabel(groupByCol), `${aggLabel} ${colLabel(measure)}`],
+      [allKeys, values],
+      [colWidth(groupByCol, sample[groupByCol]), 140],
+    )
+  }
+
+  // ── Fallback: first 6 columns of raw data ─────────────────────────────────
+  const cols      = Object.keys(sample).slice(0, 6)
+  const displayed = rows.slice(0, 50)
+  return makeTable(
+    cols.map(colLabel),
+    cols.map(c => displayed.map(r => typeof r[c] === 'number' ? r[c].toLocaleString() : (r[c] ?? ''))),
+    cols.map(c => colWidth(c, sample[c])),
+  )
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────

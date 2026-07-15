@@ -62,24 +62,34 @@ const EMPTY = { type: 'bar', measure: '', groupBy: '', splitBy: null, agg: 'sum'
 // ─── Main component ───────────────────────────────────────────────────────────
 
 /**
- * The hero Chart Builder modal.
+ * The hero Chart Builder modal — used to both add and edit charts.
  *
  * Props:
- *   open    — boolean
- *   onClose — () => void
- *   rows    — dataset array (sampleSales or uploaded CSV)
- *   onAdd   — (chartConfig) => void   called when user confirms
+ *   open       — boolean
+ *   onClose    — () => void
+ *   rows       — dataset array (sampleSales or uploaded CSV)
+ *   onAdd      — (chartConfig) => result   called when adding a new chart
+ *   editConfig — existing chart config to edit (null/undefined = add mode)
+ *   onSave     — (chartConfig) => void      called when saving an edit
  */
-export default function SentenceBuilder({ open, onClose, rows, onAdd }) {
-  const [config, setConfig] = useState(EMPTY)
+export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig, onSave }) {
+  const [config,   setConfig]   = useState(EMPTY)
+  const [addError, setAddError] = useState(null)
 
   const columns    = useMemo(() => classifyColumns(rows), [rows])
   const measures   = useMemo(() => getMeasures(columns),   [columns])
   const dimensions = useMemo(() => getDimensions(columns), [columns])
 
-  // Pre-fill first available measure + dimension on open
+  const isEditing = Boolean(editConfig)
+
+  // On open: pre-fill from the chart being edited, or from the first
+  // available measure + dimension when adding a new chart.
   useEffect(() => {
-    if (open) {
+    if (!open) return
+    setAddError(null)
+    if (editConfig) {
+      setConfig({ ...EMPTY, ...editConfig, splitBy: editConfig.splitBy ?? null })
+    } else {
       setConfig({
         ...EMPTY,
         measure: measures[0]?.col  ?? '',
@@ -88,20 +98,30 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd }) {
     }
   }, [open])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  const update = (key, val) => setConfig(c => ({ ...c, [key]: val }))
+  const update = (key, val) => { setAddError(null); setConfig(c => ({ ...c, [key]: val })) }
 
-  const isReady    = Boolean(config.measure && config.groupBy)
-  const isTable    = config.type === 'table'
+  const isReady       = Boolean(config.measure && config.groupBy)
+  const isTable       = config.type === 'table'
   const resolvedTitle = config.title || (isReady ? autoTitle(config, columns) : '')
 
   const handleAdd = () => {
     if (!isReady) return
-    onAdd({
+    const finalConfig = {
       ...config,
-      id:    `chart-${Date.now()}`,
+      id:    editConfig?.id ?? `chart-${Date.now()}`,
       title: resolvedTitle || autoTitle(config, columns),
-    })
-    onClose()
+    }
+    if (isEditing) {
+      onSave?.(finalConfig)
+      onClose()
+      return
+    }
+    const result = onAdd(finalConfig)
+    if (result?.added === false) {
+      setAddError(result.message)
+    } else {
+      onClose()
+    }
   }
 
   const handleSuggestion = (s) => {
@@ -125,7 +145,7 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd }) {
         {/* Header */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-stone-100 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-stone-900 leading-tight">Add a chart</h2>
+            <h2 className="text-lg font-bold text-stone-900 leading-tight">{isEditing ? 'Edit chart' : 'Add a chart'}</h2>
             <p className="text-sm text-stone-500 mt-0.5">Describe what you want to see — no SQL, no code</p>
           </div>
           <button
@@ -248,18 +268,32 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd }) {
         <div className="flex items-center justify-between px-6 py-4 border-t border-stone-100 shrink-0 bg-white">
           <button
             type="button"
-            onClick={() => setConfig({ ...EMPTY, measure: measures[0]?.col ?? '', groupBy: dimensions[0]?.col ?? '' })}
+            onClick={() => { setConfig({ ...EMPTY, measure: measures[0]?.col ?? '', groupBy: dimensions[0]?.col ?? '' }); setAddError(null) }}
             className="text-sm text-stone-400 hover:text-stone-600 transition-colors cursor-pointer"
           >
             Reset
           </button>
           <div className="flex items-center gap-3">
+            {addError && (
+              <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><circle cx="12" cy="16" r="0.5" fill="currentColor" />
+                </svg>
+                {addError}
+              </div>
+            )}
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
             <Button onClick={handleAdd} disabled={!isReady}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              Add to dashboard
+              {isEditing ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              )}
+              {isEditing ? 'Save changes' : 'Add to dashboard'}
             </Button>
           </div>
         </div>
