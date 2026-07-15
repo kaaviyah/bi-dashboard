@@ -1,4 +1,4 @@
-import { useLocation, useMatches } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 const staticTitles = {
   '/': 'Dashboards',
