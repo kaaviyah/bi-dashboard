@@ -1,8 +1,5 @@
 import { create } from 'zustand'
 
-// Filters are dataset-agnostic: a date range plus a map of
-// { columnKey: [selected values] } so the bar can filter on whatever
-// low-cardinality columns the active dataset actually has.
 const useFilterStore = create((set) => ({
   dateRange:  { from: '', to: '' },
   dimensions: {},

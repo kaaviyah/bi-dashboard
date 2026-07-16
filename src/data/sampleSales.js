@@ -21,7 +21,6 @@ function generateSalesData() {
     'Jamie Roberts', 'Drew Martinez', 'Casey Anderson', 'Pat Thompson',
   ]
 
-  // Deterministic LCG — no Math.random() so output is stable across builds
   let seed = 12345
   const next = () => {
     seed = (seed * 1664525 + 1013904223) & 0x7fffffff

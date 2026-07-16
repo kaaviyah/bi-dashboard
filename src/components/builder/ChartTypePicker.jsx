@@ -1,8 +1,6 @@
 import { createPortal } from 'react-dom'
 import useAnchoredMenu from '../ui/useAnchoredMenu.js'
 
-// ─── SVG Icons ────────────────────────────────────────────────────────────────
-
 function BarIcon({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -65,8 +63,6 @@ function TableIcon({ size = 16 }) {
   )
 }
 
-// ─── Type definitions ─────────────────────────────────────────────────────────
-
 const CHART_TYPES = [
   { value: 'bar',   label: 'Bar',   Icon: BarIcon   },
   { value: 'line',  label: 'Line',  Icon: LineIcon  },
@@ -78,10 +74,6 @@ const CHART_TYPES = [
 
 export { CHART_TYPES }
 
-/**
- * Sentence-UI pill for picking one of the 6 chart types.
- * Opens a 3×2 icon grid on click.
- */
 export default function ChartTypePicker({ value, onChange }) {
   const { open, setOpen, rect, anchorRef, menuRef } = useAnchoredMenu()
 

@@ -1,7 +1,3 @@
-// CSV parsing lives here. Wraps PapaParse and translates its technical errors
-// into plain business language for the Data Manager. Components never see raw
-// PapaParse output.
-
 import Papa from 'papaparse'
 import { classifyColumns, looksNumeric, looksDate } from '../utils/columnClassifier.js'
 
@@ -9,14 +5,11 @@ function isBlank(v) {
   return v === null || v === undefined || String(v).trim() === ''
 }
 
-// Spot-check cell values against their detected column type and surface up to a
-// handful of plain-language issues (missing dates, non-numeric numbers, …).
-// Non-blocking — the user can still use the data or go fix their file.
 function validateCells(rows, columns) {
   const msgs = []
   const MAX  = 10
   for (let i = 0; i < rows.length && msgs.length < MAX; i++) {
-    const line = i + 2  // +1 for the header row, +1 for 1-based counting
+    const line = i + 2
     for (const c of columns) {
       if (msgs.length >= MAX) break
       const v = rows[i][c.col]
@@ -32,13 +25,10 @@ function validateCells(rows, columns) {
   return msgs
 }
 
-// PapaParse reports rows 0-indexed and excluding the header line. Add 2 to get
-// the line number a person would see if they opened the file in a spreadsheet.
 function lineNumber(err) {
   return typeof err.row === 'number' ? err.row + 2 : null
 }
 
-// Turn a PapaParse error into a sentence a non-technical user can act on.
 function humanizeError(err) {
   const line = lineNumber(err)
   switch (err.code) {
@@ -56,16 +46,12 @@ function humanizeError(err) {
   }
 }
 
-/**
- * Parse a CSV File into { rows, columns, errors, fileName }.
- * Always resolves (never rejects) — errors are returned as friendly strings.
- */
 export function parseCsvFile(file) {
   return new Promise((resolve) => {
     Papa.parse(file, {
       header: true,
-      dynamicTyping: true,        // numeric cells become real numbers
-      skipEmptyLines: 'greedy',   // ignore blank lines
+      dynamicTyping: true,
+      skipEmptyLines: 'greedy',
       transformHeader: h => h.trim(),
       complete: (results) => {
         const rows   = (results.data || []).filter(r => Object.keys(r).length > 0)

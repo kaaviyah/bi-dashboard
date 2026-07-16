@@ -6,8 +6,6 @@ import PlotlyChart from './PlotlyChart.jsx'
 import { aggregateData, TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT } from '../../services/chartDataService.js'
 import useFilterStore from '../../stores/filterStore.js'
 
-// ─── Icons ────────────────────────────────────────────────────────────────────
-
 function KebabIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
@@ -48,13 +46,9 @@ function CollapseIcon() {
   )
 }
 
-// ─── Sort + reorder header ────────────────────────────────────────────────────
-
 function SortHeader({ headers, widths, totalWidth, sortCol, sortDir, onSort, onReorder }) {
   const [dragFrom, setDragFrom] = useState(null)
   const [dragOver, setDragOver] = useState(null)
-  // Custom tooltip (native `title` is suppressed by the draggable cells in Chrome).
-  // Only shown when the label is actually clipped by its column width.
   const [tip, setTip] = useState(null)
 
   const showTip = (e, label) => {
@@ -66,8 +60,6 @@ function SortHeader({ headers, widths, totalWidth, sortCol, sortDir, onSort, onR
   }
 
   return (
-    // height matches makeTable's header.height (TABLE_HEADER_HEIGHT) and each
-    // column uses the SAME pixel width Plotly uses, so borders line up exactly.
     <div
       className="flex shrink-0 bg-stone-100 border-b border-stone-200"
       style={{ height: TABLE_HEADER_HEIGHT, width: totalWidth, minWidth: totalWidth }}
@@ -113,7 +105,6 @@ function SortHeader({ headers, widths, totalWidth, sortCol, sortDir, onSort, onR
         )
       })}
 
-      {/* full-label tooltip, portaled so the scroll container can't clip it */}
       {tip && createPortal(
         <div
           style={{ position: 'fixed', left: tip.x, top: tip.y, zIndex: 10000 }}
@@ -127,14 +118,6 @@ function SortHeader({ headers, widths, totalWidth, sortCol, sortDir, onSort, onR
   )
 }
 
-// ─── Table view (header overlay + Plotly cells sharing one width system) ───────
-
-/**
- * Renders a sortable/reorderable table. The key correctness property: the React
- * header and the Plotly cells are driven by the SAME array of integer pixel
- * widths, and the Plotly plot is locked to their sum. No autosize, no dueling
- * proportional layouts — so column borders line up exactly, always.
- */
 function TableView({ traces, headers, weights, paperBg, sortCol, sortDir, onSort, onReorder }) {
   const scrollRef = useRef(null)
   const [availWidth, setAvailWidth] = useState(0)
@@ -152,15 +135,13 @@ function TableView({ traces, headers, weights, paperBg, sortCol, sortDir, onSort
   const rowCount     = traces?.[0]?.cells?.values?.[0]?.length ?? 0
   const naturalTotal = (weights ?? []).reduce((a, b) => a + b, 0) || 1
 
-  // Integer pixel widths shared by header + Plotly. If the natural total fits,
-  // scale columns up to fill the viewport; otherwise keep natural (and scroll).
   const pxWidths = useMemo(() => {
     const base = (weights ?? []).map(w => w || 1)
     if (!base.length || !availWidth || naturalTotal >= availWidth) return base
     const scale  = availWidth / naturalTotal
     const scaled = base.map(w => Math.floor(w * scale))
     const used   = scaled.reduce((a, b) => a + b, 0)
-    scaled[scaled.length - 1] += availWidth - used  // absorb rounding remainder
+    scaled[scaled.length - 1] += availWidth - used
     return scaled
   }, [weights, availWidth, naturalTotal])
 
@@ -179,11 +160,8 @@ function TableView({ traces, headers, weights, paperBg, sortCol, sortDir, onSort
 
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden">
-      {/* single scroll region: scrolls X (wide tables) and Y (tall tables) */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-auto table-scroll">
-        {/* content sized to the exact table width so header + cells share it */}
         <div className="relative" style={{ width: tableWidth, minWidth: tableWidth }}>
-          {/* sticky header: pinned on vertical scroll, moves with cells on horizontal */}
           <div className="sticky top-0 z-20">
             <SortHeader
               headers={headers}
@@ -195,7 +173,6 @@ function TableView({ traces, headers, weights, paperBg, sortCol, sortDir, onSort
               onReorder={onReorder}
             />
           </div>
-          {/* clip wrapper hides Plotly's (invisible) header band; cells sit flush below */}
           <div className="relative overflow-hidden" style={{ height: rowsHeight }}>
             <div style={{ position: 'absolute', top: -TABLE_HEADER_HEIGHT, left: 0, right: 0, height: plotHeight }}>
               <PlotlyChart traces={plotTraces} layout={plotLayout} staticWidth plotlyConfig={{ staticPlot: true }} />
@@ -207,9 +184,6 @@ function TableView({ traces, headers, weights, paperBg, sortCol, sortDir, onSort
   )
 }
 
-// ─── Table trace helpers ──────────────────────────────────────────────────────
-
-// Reorder columns (cell arrays) — header ordering is handled separately
 function reorderCells(traces, from, to) {
   return traces.map(t =>
     t.type === 'table'
@@ -218,7 +192,6 @@ function reorderCells(traces, from, to) {
   )
 }
 
-// Sort rows by a given column index
 function sortTraceRows(traces, colIdx, dir) {
   if (colIdx === null || !traces?.[0]) return traces
   const t   = traces[0]
@@ -235,7 +208,6 @@ function sortTraceRows(traces, colIdx, dir) {
   return [{ ...t, cells: { ...t.cells, values: vals.map(col => idx.map(i => col[i])) } }]
 }
 
-// Reorder columns (headers, weights, cell arrays) by moving fromIdx → toIdx
 function reorderColumns(traces, headers, weights, from, to) {
   const move = (arr) => {
     const next = [...arr]
@@ -253,15 +225,12 @@ function reorderColumns(traces, headers, weights, from, to) {
   return { newTraces, newHeaders, newWeights }
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, onDuplicate, onDelete }) {
   const { dateRange, dimensions } = useFilterStore()
   const [fullscreen,  setFullscreen]  = useState(false)
   const [hasOverflow, setHasOverflow] = useState(false)
   const [showAllCols, setShowAllCols] = useState(false)
   const [sortState,   setSortState]   = useState({ col: null, dir: 'asc' })
-  // columnOrder tracks user-reordered column indices into the original trace
   const [colOrderState, setColOrderState] = useState(null)
   const chartAreaRef = useRef(null)
 
@@ -272,7 +241,15 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     return { ...chartConfig, columns: Object.keys(rows[0] || {}) }
   }, [chartConfig, isTable, showAllCols, rows])
 
-  // Reset sort + order whenever the underlying config changes
+  const missingCols = useMemo(() => {
+    if (!rows.length) return []
+    const keys = new Set(Object.keys(rows[0]))
+    const needed = effectiveConfig.columns?.length
+      ? effectiveConfig.columns
+      : [effectiveConfig.measure, effectiveConfig.groupBy, effectiveConfig.splitBy].filter(Boolean)
+    return needed.filter(c => !keys.has(c))
+  }, [rows, effectiveConfig])
+
   useEffect(() => {
     setSortState({ col: null, dir: 'asc' })
     setColOrderState(null)
@@ -283,7 +260,6 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     [rows, effectiveConfig, dateRange, dimensions]
   )
 
-  // Base column metadata extracted from traces
   const baseHeaders = useMemo(
     () => traces[0]?.header?.values?.map(v => String(v).replace(/<\/?b>/g, '')) ?? [],
     [traces]
@@ -293,7 +269,6 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     [traces, baseHeaders]
   )
 
-  // Apply column order (reordering) on top of base
   const colHeaders = useMemo(() => {
     if (!colOrderState) return baseHeaders
     return colOrderState.map(i => baseHeaders[i])
@@ -304,8 +279,6 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     return colOrderState.map(i => baseWeights[i])
   }, [baseWeights, colOrderState])
 
-  // Build display traces: apply column order + sort.
-  // Plotly's built-in header stays in the SVG — the React SortHeader overlays on top of it.
   const displayTraces = useMemo(() => {
     if (!isTable) return traces
     let t = traces
@@ -330,7 +303,6 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
   }, [])
 
   const handleReorder = useCallback((from, to) => {
-    // Build the new order array over the current order
     setColOrderState(prev => {
       const current = prev ?? baseHeaders.map((_, i) => i)
       const next    = [...current]
@@ -338,17 +310,14 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
       next.splice(to, 0, item)
       return next
     })
-    // Reset sort — column indices have shifted
     setSortState({ col: null, dir: 'asc' })
   }, [baseHeaders])
 
-  // Natural (unscaled) total table width — used to decide when to offer fullscreen
   const naturalTableWidth = useMemo(
     () => (colWeights ?? []).reduce((a, b) => a + (b || 0), 0),
     [colWeights]
   )
 
-  // Show the fullscreen button when the table can't fit the card width
   useEffect(() => {
     if (!isTable) { setHasOverflow(false); return }
     const el = chartAreaRef.current
@@ -366,11 +335,9 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
   }, [fullscreen])
-  // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <>
       <Card className="p-4 flex flex-col h-full">
-        {/* Card header */}
         <div className="flex items-center justify-between mb-3 shrink-0">
           {editMode && <DragHandle />}
           <h3 className="text-sm font-semibold text-stone-800 truncate flex-1">{title}</h3>
@@ -410,22 +377,38 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
         </div>
 
         <div ref={chartAreaRef} className="flex-1 min-h-0 overflow-hidden">
-          {isTable
-            ? <TableView
-                traces={displayTraces}
-                headers={colHeaders}
-                weights={colWeights}
-                sortCol={sortState.col}
-                sortDir={sortState.dir}
-                onSort={handleSort}
-                onReorder={handleReorder}
-              />
-            : <PlotlyChart traces={displayTraces} layout={layout} />
-          }
+          {missingCols.length > 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center px-4">
+              <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-3">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-stone-600 mb-1">This chart needs fields your data doesn’t have</p>
+              <p className="text-xs text-stone-400 mb-3">Missing: {missingCols.map(c => c.replace(/_/g, ' ')).join(', ')}</p>
+              {onEdit && (
+                <button type="button" onClick={onEdit} className="text-xs font-semibold text-indigo-500 hover:text-indigo-600 cursor-pointer">
+                  Pick new fields →
+                </button>
+              )}
+            </div>
+          ) : isTable ? (
+            <TableView
+              traces={displayTraces}
+              headers={colHeaders}
+              weights={colWeights}
+              sortCol={sortState.col}
+              sortDir={sortState.dir}
+              onSort={handleSort}
+              onReorder={handleReorder}
+            />
+          ) : (
+            <PlotlyChart traces={displayTraces} layout={layout} />
+          )}
         </div>
       </Card>
 
-      {/* Fullscreen portal */}
       {fullscreen && createPortal(
         <div className="fixed inset-0 z-[9999] bg-white flex flex-col">
           <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 shrink-0">

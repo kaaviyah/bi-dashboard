@@ -14,7 +14,6 @@ export const storageService = {
     try {
       localStorage.setItem(KEY, JSON.stringify(dashboards))
     } catch {
-      // quota exceeded — fail silently
     }
   },
 

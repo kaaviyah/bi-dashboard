@@ -24,43 +24,55 @@ const navItems = [
   { to: '/data', label: 'Data',       icon: DataIcon,  end: true },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ open = false, onClose }) {
   return (
-    <aside className="fixed left-0 top-0 h-screen w-60 bg-white border-r border-stone-200 flex flex-col z-20">
-      {/* Logo */}
-      <div className="flex items-center gap-2.5 px-5 h-16 border-b border-stone-100 shrink-0">
-        <div className="w-7 h-7 rounded-lg bg-indigo-500 flex items-center justify-center shrink-0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 20V10M12 20V4M6 20v-6" />
-          </svg>
+    <>
+      <div
+        onClick={onClose}
+        className={`fixed inset-0 z-30 bg-black/30 backdrop-blur-sm md:hidden transition-opacity duration-200 ${
+          open ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      />
+
+      <aside
+        className={`fixed left-0 top-0 h-screen w-60 bg-white border-r border-stone-200 flex flex-col z-40 transition-transform duration-200 md:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 px-5 h-16 border-b border-stone-100 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-indigo-500 flex items-center justify-center shrink-0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 20V10M12 20V4M6 20v-6" />
+            </svg>
+          </div>
+          <span className="font-semibold text-stone-900 tracking-tight">InsightBoard</span>
         </div>
-        <span className="font-semibold text-stone-900 tracking-tight">InsightBoard</span>
-      </div>
 
-      {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {navItems.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
-                isActive
-                  ? 'bg-indigo-50 text-indigo-600'
-                  : 'text-stone-500 hover:bg-stone-50 hover:text-stone-700'
-              }`
-            }
-          >
-            <Icon />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+        <nav className="flex-1 px-3 py-4 space-y-0.5">
+          {navItems.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-600'
+                    : 'text-stone-500 hover:bg-stone-50 hover:text-stone-700'
+                }`
+              }
+            >
+              <Icon />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
 
-      <div className="px-5 py-4 border-t border-stone-100 shrink-0">
-        <p className="text-xs text-stone-400">InsightBoard v0.1</p>
-      </div>
-    </aside>
+        <div className="px-5 py-4 border-t border-stone-100 shrink-0">
+          <p className="text-xs text-stone-400">InsightBoard v0.1</p>
+        </div>
+      </aside>
+    </>
   )
 }

@@ -12,17 +12,6 @@ const pillStyles = {
 
 const typeColors = { number: 'text-indigo-400', date: 'text-amber-400', text: 'text-stone-400' }
 
-/**
- * Sentence-UI pill that opens a searchable list of column options.
- * Props:
- *   value      — currently selected column key (string) or ''
- *   onChange   — (col) => void
- *   options    — [{ col, type, label }]
- *   placeholder— shown when nothing selected
- *   color      — pill colour key (indigo | violet | rose | amber | emerald)
- *   nullable   — show an × button to clear the value
- *   onClear    — () => void  (required when nullable)
- */
 export default function FieldDropdown({
   value, onChange, options, placeholder,
   color = 'indigo', nullable = false, onClear,

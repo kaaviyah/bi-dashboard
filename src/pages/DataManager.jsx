@@ -13,8 +13,6 @@ const PAGE_SIZE = 50
 const TYPE_OPTIONS = ['number', 'text', 'date']
 const TYPE_DOT = { number: 'bg-indigo-400', text: 'bg-stone-400', date: 'bg-emerald-400' }
 
-// ─── Icons ──────────────────────────────────────────────────────────────────
-
 function UploadIcon() {
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -32,8 +30,6 @@ function AlertIcon() {
     </svg>
   )
 }
-
-// ─── Column type dropdown ─────────────────────────────────────────────────────
 
 function TypeSelect({ type, disabled, onChange }) {
   return (
@@ -53,8 +49,6 @@ function TypeSelect({ type, disabled, onChange }) {
     </div>
   )
 }
-
-// ─── Data preview table ───────────────────────────────────────────────────────
 
 function PreviewTable({ columns, rows }) {
   return (
@@ -85,8 +79,6 @@ function PreviewTable({ columns, rows }) {
   )
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
 export default function DataManager() {
   const navigate      = useNavigate()
   const rows          = useDataStore(s => s.rows)
@@ -95,8 +87,8 @@ export default function DataManager() {
   const setDataset    = useDataStore(s => s.setDataset)
   const addChart      = useDashboardStore(s => s.addChart)
 
-  const [staged,    setStaged]    = useState(null)   // { rows, columns, errors, fileName }
-  const [overrides, setOverrides] = useState({})     // colName -> corrected type
+  const [staged,    setStaged]    = useState(null)
+  const [overrides, setOverrides] = useState({})
   const [page,      setPage]      = useState(0)
   const [dragActive, setDragActive] = useState(false)
   const [parsing,   setParsing]   = useState(false)
@@ -105,7 +97,6 @@ export default function DataManager() {
 
   const reviewing = Boolean(staged && staged.rows.length)
 
-  // Columns currently shown — staged (with pending corrections) or active
   const viewCols = useMemo(() => {
     if (!reviewing) return columns
     return staged.columns.map(c => ({ ...c, type: overrides[c.col] ?? c.type }))
@@ -120,7 +111,6 @@ export default function DataManager() {
 
   const suggestions = useMemo(() => generateSuggestions(viewCols), [viewCols])
 
-  // ── Upload handling ─────────────────────────────────────────────────────────
   const handleFiles = useCallback(async (fileList) => {
     const file = fileList?.[0]
     if (!file) return
@@ -142,7 +132,6 @@ export default function DataManager() {
   const onDragOver = (e) => { e.preventDefault(); setDragActive(true) }
   const onDragLeave = (e) => { e.preventDefault(); setDragActive(false) }
 
-  // ── Review actions ────────────────────────────────────────────────────────
   const applyStaged = () => {
     const cols    = viewCols
     const coerced = applyColumnTypes(staged.rows, cols)
@@ -166,10 +155,8 @@ export default function DataManager() {
 
   const hasErrors = staged && staged.errors.length > 0
 
-  // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className="max-w-6xl mx-auto">
-      {/* Header */}
       <div className="flex items-start justify-between mb-5 gap-4">
         <div>
           <h1 className="text-xl font-bold text-stone-900">Data Manager</h1>
@@ -185,7 +172,6 @@ export default function DataManager() {
         </div>
       </div>
 
-      {/* Success / info notice */}
       {notice && (
         <div className="flex items-center justify-between gap-3 mb-4 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
           <span>{notice}</span>
@@ -193,7 +179,6 @@ export default function DataManager() {
         </div>
       )}
 
-      {/* Upload dropzone */}
       <div
         onDrop={onDrop}
         onDragOver={onDragOver}
@@ -215,7 +200,6 @@ export default function DataManager() {
         <p className="text-xs text-stone-400 mt-1">We’ll detect your columns automatically — you can fix anything we get wrong.</p>
       </div>
 
-      {/* Errors / warnings — amber (data still usable) vs rose (couldn't read file) */}
       {hasErrors && (
         <div className={`mb-5 rounded-2xl border px-4 py-3 ${reviewing ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50'}`}>
           <div className={`flex items-center gap-2 font-semibold text-sm mb-1.5 ${reviewing ? 'text-amber-700' : 'text-rose-700'}`}>
@@ -231,10 +215,8 @@ export default function DataManager() {
         </div>
       )}
 
-      {/* Column detection + preview */}
       {viewRows.length > 0 && (
         <Card className="p-5">
-          {/* Section header */}
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-stone-800">
@@ -253,7 +235,6 @@ export default function DataManager() {
             )}
           </div>
 
-          {/* Detected columns */}
           <div className="mb-4">
             <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2">
               {reviewing ? 'Detected columns — correct any type below' : 'Columns'}
@@ -272,10 +253,8 @@ export default function DataManager() {
             </div>
           </div>
 
-          {/* Table preview */}
           <PreviewTable columns={viewCols} rows={pageRows} />
 
-          {/* Pagination */}
           <div className="flex items-center justify-between mt-3">
             <p className="text-xs text-stone-400">
               Showing rows {rowStart.toLocaleString()}–{rowEnd.toLocaleString()} of {viewRows.length.toLocaleString()}
@@ -299,7 +278,6 @@ export default function DataManager() {
         </Card>
       )}
 
-      {/* Smart suggestions from the active dataset */}
       {!reviewing && suggestions.length > 0 && (
         <div className="mt-6">
           <div className="flex items-center gap-2 mb-3">

@@ -1,8 +1,6 @@
 import { create } from 'zustand'
 import { storageService } from '../services/storageService.js'
 
-// ─── Demo dashboard seeded on first load ─────────────────────────────────────
-
 const DEMO_CHARTS = [
   { id: 'demo-1', title: 'Revenue by Region',          type: 'bar',  measure: 'revenue', groupBy: 'region',           agg: 'sum' },
   { id: 'demo-2', title: 'Monthly Revenue Trend',      type: 'line', measure: 'revenue', groupBy: 'date',             agg: 'sum', dateGranularity: 'month' },
@@ -32,8 +30,6 @@ function seedWithDemo(dashboards) {
   return [makeDemoDashboard(), ...dashboards]
 }
 
-// Repack remaining layout items into a tidy 2-column grid (left→right, top→bottom).
-// Preserves each item's w and h; only recalculates x and y.
 function repackLayout(layout) {
   const sorted = [...layout].sort((a, b) =>
     a.y !== b.y ? a.y - b.y : a.x - b.x
@@ -51,15 +47,11 @@ function repackLayout(layout) {
   })
 }
 
-// ─── Store ────────────────────────────────────────────────────────────────────
-
 const useDashboardStore = create((set, get) => ({
   dashboards: seedWithDemo(storageService.loadDashboards()),
 
-  // ── Read ──────────────────────────────────────────────────────────────────
   getById: (id) => get().dashboards.find(d => d.id === id),
 
-  // ── Dashboard CRUD ────────────────────────────────────────────────────────
   createDashboard: (name) => {
     const dashboard = {
       id:        `db-${Date.now()}`,
@@ -84,12 +76,10 @@ const useDashboardStore = create((set, get) => ({
     })
   },
 
-  // ── Chart CRUD ────────────────────────────────────────────────────────────
   addChart: (dashboardId, chartConfig) => {
     const dashboard = get().dashboards.find(d => d.id === dashboardId)
     if (!dashboard) return { added: false, message: 'Dashboard not found.' }
 
-    // Duplicate = same type + measure + groupBy + splitBy + agg + dateGranularity
     const isDuplicate = dashboard.charts.some(c =>
       c.type              === chartConfig.type &&
       c.measure           === chartConfig.measure &&
@@ -143,7 +133,6 @@ const useDashboardStore = create((set, get) => ({
     get().addChart(dashboardId, copy)
   },
 
-  // Replace an existing chart's config in place (keeps its id → layout unchanged)
   updateChart: (dashboardId, chartId, chartConfig) => {
     set(state => {
       const dashboards = state.dashboards.map(d => {
@@ -156,7 +145,6 @@ const useDashboardStore = create((set, get) => ({
     })
   },
 
-  // ── Layout ────────────────────────────────────────────────────────────────
   updateLayout: (dashboardId, newLayout) => {
     set(state => {
       const dashboards = state.dashboards.map(d =>

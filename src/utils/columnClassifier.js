@@ -2,8 +2,6 @@ function colLabel(col) {
   return col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
 
-// A value that reads as a number even when formatted with thousands separators,
-// a currency symbol, or a trailing percent — e.g. "7,385,428", "$1,200", "27.5%".
 export function looksNumeric(v) {
   if (typeof v === 'number') return Number.isFinite(v)
   if (typeof v !== 'string') return false
@@ -11,7 +9,6 @@ export function looksNumeric(v) {
   return s !== '' && /^-?\d*\.?\d+$/.test(s)
 }
 
-// ISO-style date: YYYY-MM-DD (optionally followed by a time).
 export function looksDate(v) {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v.trim())
 }
@@ -20,13 +17,6 @@ function isBlank(v) {
   return v === null || v === undefined || String(v).trim() === ''
 }
 
-/**
- * Classifies every column as 'number', 'date', or 'text' by sampling several
- * non-blank values (not just the first row, which may be empty). A column is
- * numeric/date when ≥70% of its samples look that way — so a stray bad cell
- * doesn't derail the type (it gets flagged as a data issue instead).
- * Returns an array of { col, type, label }.
- */
 export function classifyColumns(rows) {
   if (!rows.length) return []
   const sampleRows = rows.slice(0, 50)
@@ -47,24 +37,16 @@ export function classifyColumns(rows) {
   })
 }
 
-/** Numeric columns — suitable as chart measures. */
 export function getMeasures(columns) {
   return columns.filter(c => c.type === 'number')
 }
 
-/** Text + date columns — suitable as chart dimensions (groupBy / splitBy). */
 export function getDimensions(columns) {
   return columns.filter(c => c.type !== 'number')
 }
 
-/** Friendly, business-language labels for each detected type. */
 export const TYPE_LABELS = { number: 'Number', text: 'Text', date: 'Date' }
 
-/**
- * Re-coerce every row's values to match a set of (possibly user-corrected)
- * column types: numbers become real numbers, everything else becomes a string.
- * Keeps the active dataset consistent with what the user chose in the UI.
- */
 export function applyColumnTypes(rows, columns) {
   return rows.map(row => {
     const out = {}
@@ -81,10 +63,6 @@ export function applyColumnTypes(rows, columns) {
   })
 }
 
-/**
- * Generates up to 3 smart chart suggestions from the classified columns.
- * Each suggestion is { title, emoji, config }.
- */
 export function generateSuggestions(columns) {
   const measures  = getMeasures(columns)
   const textDims  = columns.filter(c => c.type === 'text')

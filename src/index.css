@@ -15,7 +15,6 @@ body {
   background-color: #fafaf9;
 }
 
-/* Minimal scrollbar for table charts — thumb only, no track */
 .table-scroll::-webkit-scrollbar        { height: 4px; width: 4px; }
 .table-scroll::-webkit-scrollbar-track  { background: transparent; }
 .table-scroll::-webkit-scrollbar-thumb  { background: #d1d5db; border-radius: 99px; }

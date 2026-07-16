@@ -8,6 +8,9 @@ import FilterBar from '../components/dashboard/FilterBar.jsx'
 import DashboardGrid from '../components/dashboard/DashboardGrid.jsx'
 import SentenceBuilder from '../components/builder/SentenceBuilder.jsx'
 import Button from '../components/ui/Button.jsx'
+import EmptyState from '../components/ui/EmptyState.jsx'
+
+const KPI_LG_COLS = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }
 
 function EditIcon() {
   return (
@@ -46,35 +49,30 @@ export default function Dashboard() {
 
   if (!dashboard) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <p className="text-stone-500 mb-3">Dashboard not found.</p>
-        <button
-          onClick={() => navigate('/')}
-          className="text-indigo-500 text-sm hover:underline cursor-pointer"
-        >
-          ← Back to home
-        </button>
-      </div>
+      <EmptyState
+        icon={
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        }
+        title="Dashboard not found"
+        description="This dashboard may have been deleted, or the link isn't quite right."
+        action={<Button variant="secondary" onClick={() => navigate('/')}>← Back to dashboards</Button>}
+      />
     )
   }
 
   return (
     <div>
-      {/* KPI Row */}
       {kpis.length > 0 && (
-        <div
-          className="grid gap-4 mb-5"
-          style={{ gridTemplateColumns: `repeat(${Math.min(4, kpis.length)}, minmax(0, 1fr))` }}
-        >
+        <div className={`grid gap-4 mb-5 grid-cols-1 sm:grid-cols-2 ${KPI_LG_COLS[Math.min(4, kpis.length)]}`}>
           {kpis.map(kpi => <KpiCard key={kpi.label} {...kpi} />)}
         </div>
       )}
 
-      {/* Filter bar */}
       <FilterBar />
 
-      {/* Charts header */}
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
         <p className="text-sm text-stone-500">
           {dashboard.charts.length} chart{dashboard.charts.length !== 1 ? 's' : ''}
         </p>
@@ -100,7 +98,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Chart grid */}
       <DashboardGrid
         charts={dashboard.charts}
         layout={dashboard.layout}
@@ -112,7 +109,6 @@ export default function Dashboard() {
         onDuplicate={cid => duplicateChart(id, cid)}
       />
 
-      {/* Chart builder modal */}
       <SentenceBuilder
         open={builderOpen}
         onClose={closeBuilder}

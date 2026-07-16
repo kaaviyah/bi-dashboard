@@ -2,16 +2,8 @@ import { useEffect, useRef, useCallback } from 'react'
 import Plotly from 'plotly.js-dist-min'
 import createPlotlyComponent from 'react-plotly.js/factory'
 
-// Only file in the project that imports Plotly.
 const Plot = createPlotlyComponent(Plotly)
 
-/**
- * Responsive Plotly wrapper.
- *
- * scrollable=false (default): fills its container, responds to window + grid resize.
- * scrollable=true  (tables):  renders at its natural width; container scrolls horizontally.
- * staticWidth=true           : fixed-width layout — skip resize handler to preserve layout.width.
- */
 export default function PlotlyChart({ traces, layout, plotlyConfig = {}, scrollable = false, staticWidth = false }) {
   const containerRef = useRef(null)
   const plotDivRef   = useRef(null)

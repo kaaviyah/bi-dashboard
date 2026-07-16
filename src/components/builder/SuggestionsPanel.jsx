@@ -2,10 +2,6 @@ import { generateSuggestions } from '../../utils/columnClassifier.js'
 
 const typeLabels = { bar: 'Bar', line: 'Line', area: 'Area', pie: 'Pie', donut: 'Donut', table: 'Table' }
 
-/**
- * Shows 3 one-click chart suggestions derived from the dataset columns.
- * Clicking a card populates the sentence builder with that config.
- */
 export default function SuggestionsPanel({ columns, onUse }) {
   const suggestions = generateSuggestions(columns)
   if (!suggestions.length) return null

@@ -19,10 +19,6 @@ function EmptyHint() {
   )
 }
 
-/**
- * Renders a live Plotly preview that re-computes whenever config changes.
- * Shows a helpful placeholder when the config is incomplete.
- */
 export default function LivePreview({ rows, config }) {
   const isReady = Boolean(config?.measure && config?.groupBy)
 

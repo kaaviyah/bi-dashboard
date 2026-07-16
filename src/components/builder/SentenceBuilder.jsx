@@ -8,8 +8,6 @@ import LivePreview from './LivePreview.jsx'
 import SuggestionsPanel from './SuggestionsPanel.jsx'
 import { classifyColumns, getMeasures, getDimensions } from '../../utils/columnClassifier.js'
 
-// ─── Aggregation picker ───────────────────────────────────────────────────────
-
 const AGG_OPTIONS = [
   { value: 'sum',   label: 'Total'   },
   { value: 'avg',   label: 'Average' },
@@ -55,8 +53,6 @@ function AggPicker({ value, onChange }) {
   )
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function autoTitle(config, columns) {
   const m = columns.find(c => c.col === config.measure)
   const g = columns.find(c => c.col === config.groupBy)
@@ -67,19 +63,6 @@ function autoTitle(config, columns) {
 
 const EMPTY = { type: 'bar', measure: '', groupBy: '', splitBy: null, agg: 'sum', title: '' }
 
-// ─── Main component ───────────────────────────────────────────────────────────
-
-/**
- * The hero Chart Builder modal — used to both add and edit charts.
- *
- * Props:
- *   open       — boolean
- *   onClose    — () => void
- *   rows       — dataset array (sampleSales or uploaded CSV)
- *   onAdd      — (chartConfig) => result   called when adding a new chart
- *   editConfig — existing chart config to edit (null/undefined = add mode)
- *   onSave     — (chartConfig) => void      called when saving an edit
- */
 export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig, onSave }) {
   const [config,   setConfig]   = useState(EMPTY)
   const [addError, setAddError] = useState(null)
@@ -90,8 +73,6 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
 
   const isEditing = Boolean(editConfig)
 
-  // On open: pre-fill from the chart being edited, or from the first
-  // available measure + dimension when adding a new chart.
   useEffect(() => {
     if (!open) return
     setAddError(null)
@@ -104,7 +85,7 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
         groupBy: dimensions[0]?.col ?? '',
       })
     }
-  }, [open])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open])
 
   const update = (key, val) => { setAddError(null); setConfig(c => ({ ...c, [key]: val })) }
 
@@ -144,13 +125,10 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onClose} />
 
-      {/* Panel */}
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[92vh] overflow-hidden">
 
-        {/* Header */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-stone-100 shrink-0">
           <div>
             <h2 className="text-lg font-bold text-stone-900 leading-tight">{isEditing ? 'Edit chart' : 'Add a chart'}</h2>
@@ -167,19 +145,15 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
           </button>
         </div>
 
-        {/* Body — left + right panels */}
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
 
-          {/* ── Left panel ─────────────────────────────────────────────── */}
-          <div className="w-[380px] shrink-0 flex flex-col gap-5 px-6 py-5 border-r border-stone-100 overflow-y-auto">
+          <div className="w-full md:w-[380px] shrink-0 flex flex-col gap-5 px-6 py-5 border-b md:border-b-0 md:border-r border-stone-100 md:overflow-y-auto">
 
-            {/* Sentence box */}
             <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4">
               <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-3">
                 Build your chart
               </p>
 
-              {/* Line 1: Show me [agg] [measure] by [groupBy] as a [type] */}
               <div className="flex items-center flex-wrap gap-x-2 gap-y-2.5">
                 <span className="text-stone-600 font-medium text-sm">Show me</span>
                 <AggPicker value={config.agg} onChange={v => update('agg', v)} />
@@ -207,7 +181,6 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
                 <ChartTypePicker value={config.type} onChange={v => update('type', v)} />
               </div>
 
-              {/* Line 2: split by (optional) */}
               {!isTable && (
                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-stone-200">
                   {config.splitBy !== null ? (
@@ -236,7 +209,6 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
               )}
             </div>
 
-            {/* Title */}
             <div>
               <label className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-1.5 block">
                 Chart title
@@ -250,14 +222,12 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
               />
             </div>
 
-            {/* Suggestions */}
             <div className="flex-1">
               <SuggestionsPanel columns={columns} onUse={handleSuggestion} />
             </div>
           </div>
 
-          {/* ── Right panel: live preview ───────────────────────────────── */}
-          <div className="flex-1 min-w-0 flex flex-col px-6 py-5">
+          <div className="flex-1 min-w-0 flex flex-col px-6 py-5 min-h-[320px] md:min-h-0">
             <div className="flex items-center justify-between mb-3 shrink-0">
               <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
                 Live preview
@@ -272,7 +242,6 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-stone-100 shrink-0 bg-white">
           <button
             type="button"

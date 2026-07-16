@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { ReactGridLayout, WidthProvider } from 'react-grid-layout/legacy'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
@@ -6,10 +6,6 @@ import ChartCard from '../charts/ChartCard.jsx'
 
 const ReactGridLayoutWithWidth = WidthProvider(ReactGridLayout)
 
-/**
- * Wraps react-grid-layout. In view mode the grid is static; in edit mode
- * users can drag (via the drag handle) and resize chart cards.
- */
 export default function DashboardGrid({
   charts,
   layout,
@@ -22,8 +18,17 @@ export default function DashboardGrid({
 }) {
   const didMount = useRef(false)
 
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+  )
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const onChange = () => setIsMobile(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
   const handleLayoutChange = (newLayout) => {
-    // Suppress the auto-call that fires on initial render
     if (!didMount.current) { didMount.current = true; return }
     onLayoutChange(newLayout)
   }
@@ -41,6 +46,26 @@ export default function DashboardGrid({
         </div>
         <p className="text-sm font-medium text-stone-500 mb-1">No charts yet</p>
         <p className="text-xs text-stone-400">Click "Add chart" to build your first one</p>
+      </div>
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <div className="space-y-4">
+        {charts.map(config => (
+          <div key={config.id} className="h-[340px]">
+            <ChartCard
+              title={config.title}
+              chartConfig={config}
+              rows={rows}
+              editMode={false}
+              onEdit={() => onEdit(config)}
+              onDelete={() => onDelete(config.id)}
+              onDuplicate={() => onDuplicate(config.id)}
+            />
+          </div>
+        ))}
       </div>
     )
   }

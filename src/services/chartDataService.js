@@ -1,16 +1,9 @@
-// ALL aggregation lives here. Components call these functions; no math in JSX.
-
 import { classifyColumns } from '../utils/columnClassifier.js'
 
 const COLORS = ['#6366F1', '#FB7185', '#34D399', '#FBBF24', '#38BDF8', '#A78BFA']
 
-// Table geometry — shared with ChartCard so the React header overlay lines up
-// exactly with Plotly's (invisible) header band and rows. Must stay in sync.
-export const TABLE_HEADER_HEIGHT = 50 // px reserved for Plotly's header row
-export const TABLE_ROW_HEIGHT    = 44  // px per data row (cells.height)
-
-
-// ─── Filters ────────────────────────────────────────────────────────────────
+export const TABLE_HEADER_HEIGHT = 50
+export const TABLE_ROW_HEIGHT    = 44
 
 function applyFilters(rows, filters) {
   if (!filters || !rows.length) return rows
@@ -34,13 +27,11 @@ function applyFilters(rows, filters) {
   })
 }
 
-// ─── Aggregation helpers ─────────────────────────────────────────────────────
-
 function aggregateValues(values, method = 'sum') {
   if (!values.length) return 0
   if (method === 'count') return values.length
   if (method === 'avg')   return values.reduce((a, b) => a + b, 0) / values.length
-  return values.reduce((a, b) => a + b, 0)  // sum
+  return values.reduce((a, b) => a + b, 0)
 }
 
 function getKey(row, col, dateGranularity) {
@@ -57,8 +48,6 @@ function groupRows(rows, col, dateGranularity) {
   })
   return map
 }
-
-// ─── Trace builders ──────────────────────────────────────────────────────────
 
 function buildXYTrace(type, x, y, name, color) {
   if (type === 'line') {
@@ -77,7 +66,6 @@ function buildXYTrace(type, x, y, name, color) {
       fillcolor: `${color}22`,
     }
   }
-  // default: bar
   return { type: 'bar', x, y, name, marker: { color } }
 }
 
@@ -110,8 +98,6 @@ function buildLayout({ isPie = false, showLegend = false, barmode } = {}) {
   return layout
 }
 
-// ─── Table builder ───────────────────────────────────────────────────────────
-
 function colLabel(col) {
   return col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
@@ -127,18 +113,12 @@ function colWidth(col, sample) {
 
 function makeTable(headers, cellArrays, widths) {
   const totalWidth = widths.reduce((a, b) => a + b, 0)
-  // A half-grid card is ~600 px. If the natural column total fits, let Plotly
-  // fill the container (autosize). Only lock to a fixed width when the table
-  // genuinely needs to overflow and scroll.
   const needsScroll = totalWidth > 500
   return {
     traces: [{
       type: 'table',
       columnwidth: widths,
       header: {
-        // Values kept so ChartCard can read column names for the React SortHeader.
-        // Header is invisible (transparent, zero-size font) but reserves a KNOWN
-        // height so the React overlay can be pulled up to cover it exactly.
         values: headers.map(h => `<b>${h}</b>`),
         fill:   { color: 'rgba(0,0,0,0)' },
         font:   { family: 'Inter, system-ui, sans-serif', size: 0, color: 'transparent' },
@@ -168,7 +148,6 @@ function buildTableTraces(rows, chartConfig) {
   const { measure, groupBy: groupByCol, splitBy, agg = 'sum', dateGranularity, columns } = chartConfig
   const sample = rows[0] || {}
 
-  // ── Explicit column list → raw rows ──────────────────────────────────────
   if (columns?.length) {
     const displayed = rows.slice(0, 50)
     return makeTable(
@@ -178,13 +157,11 @@ function buildTableTraces(rows, chartConfig) {
     )
   }
 
-  // ── Aggregated table: measure + groupBy (same logic as bar/line) ──────────
   if (measure && groupByCol) {
     const aggLabel = { sum: 'Total', avg: 'Average', count: 'Count' }[agg] ?? 'Total'
     const allKeys  = [...new Set(rows.map(r => getKey(r, groupByCol, dateGranularity)))].sort()
 
     if (splitBy) {
-      // Pivot: groupBy column + one column per split value
       const splitVals  = [...new Set(rows.map(r => r[splitBy]))].sort()
       const headers    = [colLabel(groupByCol), ...splitVals.map(v => `${v}`)]
       const cellArrays = [
@@ -201,7 +178,6 @@ function buildTableTraces(rows, chartConfig) {
       return makeTable(headers, cellArrays, widths)
     }
 
-    // Simple 2-column: groupBy | aggLabel Measure
     const grouped = groupRows(rows, groupByCol, dateGranularity)
     const values  = allKeys.map(k =>
       aggregateValues(grouped[k].map(r => Number(r[measure]) || 0), agg).toLocaleString()
@@ -213,7 +189,6 @@ function buildTableTraces(rows, chartConfig) {
     )
   }
 
-  // ── Fallback: first 6 columns of raw data ─────────────────────────────────
   const cols      = Object.keys(sample).slice(0, 6)
   const displayed = rows.slice(0, 50)
   return makeTable(
@@ -223,12 +198,6 @@ function buildTableTraces(rows, chartConfig) {
   )
 }
 
-// ─── Public API ──────────────────────────────────────────────────────────────
-
-/**
- * Main aggregation entry point.
- * Returns { traces, layout } ready to pass to <PlotlyChart>.
- */
 export function aggregateData(rows, chartConfig, filters = {}) {
   const {
     type,
@@ -246,7 +215,6 @@ export function aggregateData(rows, chartConfig, filters = {}) {
 
   const isPie  = type === 'pie' || type === 'donut'
 
-  // ── No split ─────────────────────────────────────────────────────────────
   if (!splitBy) {
     const grouped = groupRows(data, groupByCol, dateGranularity)
     const keys    = Object.keys(grouped).sort()
@@ -275,7 +243,6 @@ export function aggregateData(rows, chartConfig, filters = {}) {
     }
   }
 
-  // ── With splitBy ──────────────────────────────────────────────────────────
   const splitVals = [...new Set(data.map(r => r[splitBy]))].sort()
   const allKeys   = [...new Set(data.map(r => getKey(r, groupByCol, dateGranularity)))].sort()
 
@@ -288,24 +255,19 @@ export function aggregateData(rows, chartConfig, filters = {}) {
     return buildXYTrace(type, allKeys, values, sv, COLORS[i % COLORS.length])
   })
 
-  // Bar charts with a split default to stacked (standard BI behaviour)
   const barmode = type === 'bar' ? 'stack' : undefined
   return { traces, layout: buildLayout({ showLegend: true, barmode }) }
 }
 
-// ─── KPIs ─────────────────────────────────────────────────────────────────────
-
 const MONEY_RE = /(revenue|profit|cost|price|sales|amount|spend|value|budget|margin)/i
 const RATE_RE  = /(percent|pct|\brate\b|ratio|ctr|\bavg\b|average)/i
 
-// Find a date column to split "current vs previous period" on.
 function findDateCol(rows, columns) {
   const cols = columns?.length ? columns : classifyColumns(rows)
   const dateCol = cols.find(c => c.type === 'date')
   return dateCol ? dateCol.col : null
 }
 
-// Split rows into recent-half vs prior-half by the date column's own range.
 function splitByDate(rows, dateCol) {
   if (!dateCol) return null
   const dates = [...new Set(rows.map(r => String(r[dateCol])))].sort()
@@ -317,14 +279,6 @@ function splitByDate(rows, dateCol) {
   }
 }
 
-/**
- * Computes up to 4 KPI cards for the active dataset.
- *  - Sales schema (has revenue + units_sold): the curated Revenue/Profit/Units/AOV row.
- *  - Any other dataset: totals (or averages for rate-like columns) of its numeric columns.
- * The "vs prev period" trend splits on the data's own date range; when there's
- * no usable date column, trend is null and the card hides the comparison.
- * Returns an array of { label, value, trend, format } objects.
- */
 export function computeKpis(rows, columns) {
   if (!rows.length) return []
   const sample  = rows[0]
@@ -335,7 +289,6 @@ export function computeKpis(rows, columns) {
   const avgOf = (arr, col) => (arr.length ? sumOf(arr, col) / arr.length : 0)
   const pct   = (cur, prev) => (prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : null)
 
-  // Curated KPIs for the built-in sales dataset
   if ('revenue' in sample && 'units_sold' in sample) {
     const cur  = split?.current  ?? rows
     const prev = split?.previous ?? []
@@ -349,7 +302,6 @@ export function computeKpis(rows, columns) {
     ]
   }
 
-  // Generic KPIs for uploaded data — first 4 numeric columns
   const numericCols = (columns?.length ? columns : classifyColumns(rows)).filter(c => c.type === 'number')
   return numericCols.slice(0, 4).map(c => {
     const useAvg = RATE_RE.test(c.col) || RATE_RE.test(c.label)

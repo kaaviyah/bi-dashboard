@@ -3,9 +3,6 @@ import useFilterStore from '../../stores/filterStore.js'
 import useDataStore from '../../stores/dataStore.js'
 import DateRangePicker from './DateRangePicker.jsx'
 
-// Build the categorical filters for the active dataset: text columns with a
-// small set of distinct values make good multi-selects; high-cardinality
-// columns (names, ids) don't. Keep the 4 lowest-cardinality candidates.
 function buildFilterDims(rows, columns) {
   const dims = []
   for (const c of columns.filter(col => col.type === 'text')) {
@@ -14,8 +11,6 @@ function buildFilterDims(rows, columns) {
   }
   return dims.sort((a, b) => a.values.length - b.values.length).slice(0, 4)
 }
-
-// ─── Reusable multi-select pill ───────────────────────────────────────────────
 
 function MultiSelectFilter({ label, options, selected, onToggle }) {
   const [open, setOpen] = useState(false)
@@ -81,8 +76,6 @@ function MultiSelectFilter({ label, options, selected, onToggle }) {
   )
 }
 
-// ─── Filter bar ───────────────────────────────────────────────────────────────
-
 export default function FilterBar() {
   const { dateRange, dimensions, setDateRange, toggleDimension, clearFilters } = useFilterStore()
   const rows    = useDataStore(s => s.rows)
@@ -94,7 +87,6 @@ export default function FilterBar() {
   const activeCount = Object.values(dimensions).reduce((n, v) => n + v.length, 0)
   const hasActive   = dateRange.from || dateRange.to || activeCount > 0
 
-  // Nothing filterable in this dataset — hide the whole bar.
   if (!hasDate && filterDims.length === 0) return null
 
   return (

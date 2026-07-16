@@ -71,7 +71,7 @@ export default function Home() {
           <div className="mt-4 mb-3 px-1">
             <p className="text-xs font-semibold text-stone-400 uppercase tracking-wide">Quick start ideas</p>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {quickStartCards.map(({ emoji, title, description, badge }) => (
               <Card
                 key={title}
@@ -104,7 +104,7 @@ export default function Home() {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {userDashboards.map(d => (
               <Card
                 key={d.id}
@@ -121,7 +121,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* Create dashboard modal */}
       <Modal
         open={createOpen}
         onClose={() => { setCreateOpen(false); setNewName('') }}
