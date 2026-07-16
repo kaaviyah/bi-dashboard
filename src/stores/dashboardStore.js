@@ -145,6 +145,14 @@ const useDashboardStore = create((set, get) => ({
     })
   },
 
+  renameDashboard: (id, name) => {
+    set(state => {
+      const dashboards = state.dashboards.map(d => (d.id === id ? { ...d, name } : d))
+      storageService.saveDashboards(dashboards)
+      return { dashboards }
+    })
+  },
+
   updateLayout: (dashboardId, newLayout) => {
     set(state => {
       const dashboards = state.dashboards.map(d =>
