@@ -1,9 +1,19 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import useFilterStore from '../../stores/filterStore.js'
+import useDataStore from '../../stores/dataStore.js'
 import DateRangePicker from './DateRangePicker.jsx'
 
-const ALL_REGIONS  = ['North', 'South', 'East', 'West']
-const ALL_CHANNELS = ['Online', 'Retail', 'Partner']
+// Build the categorical filters for the active dataset: text columns with a
+// small set of distinct values make good multi-selects; high-cardinality
+// columns (names, ids) don't. Keep the 4 lowest-cardinality candidates.
+function buildFilterDims(rows, columns) {
+  const dims = []
+  for (const c of columns.filter(col => col.type === 'text')) {
+    const values = [...new Set(rows.map(r => String(r[c.col] ?? '')).filter(Boolean))].sort()
+    if (values.length >= 2 && values.length <= 12) dims.push({ col: c.col, label: c.label, values })
+  }
+  return dims.sort((a, b) => a.values.length - b.values.length).slice(0, 4)
+}
 
 // ─── Reusable multi-select pill ───────────────────────────────────────────────
 
@@ -74,29 +84,34 @@ function MultiSelectFilter({ label, options, selected, onToggle }) {
 // ─── Filter bar ───────────────────────────────────────────────────────────────
 
 export default function FilterBar() {
-  const { dateRange, regions, channels, setDateRange, toggleRegion, toggleChannel, clearFilters } = useFilterStore()
+  const { dateRange, dimensions, setDateRange, toggleDimension, clearFilters } = useFilterStore()
+  const rows    = useDataStore(s => s.rows)
+  const columns = useDataStore(s => s.columns)
 
-  const hasActive = dateRange.from || dateRange.to || regions.length > 0 || channels.length > 0
+  const filterDims = useMemo(() => buildFilterDims(rows, columns), [rows, columns])
+  const hasDate    = useMemo(() => columns.some(c => c.type === 'date'), [columns])
+
+  const activeCount = Object.values(dimensions).reduce((n, v) => n + v.length, 0)
+  const hasActive   = dateRange.from || dateRange.to || activeCount > 0
+
+  // Nothing filterable in this dataset — hide the whole bar.
+  if (!hasDate && filterDims.length === 0) return null
 
   return (
     <div className="flex items-center gap-3 flex-wrap bg-white border border-stone-200 rounded-2xl px-4 py-3 mb-5">
-      <DateRangePicker value={dateRange} onChange={setDateRange} />
+      {hasDate && <DateRangePicker value={dateRange} onChange={setDateRange} />}
 
-      <div className="w-px h-4 bg-stone-200 shrink-0" />
+      {hasDate && filterDims.length > 0 && <div className="w-px h-4 bg-stone-200 shrink-0" />}
 
-      <MultiSelectFilter
-        label="Region"
-        options={ALL_REGIONS}
-        selected={regions}
-        onToggle={toggleRegion}
-      />
-
-      <MultiSelectFilter
-        label="Channel"
-        options={ALL_CHANNELS}
-        selected={channels}
-        onToggle={toggleChannel}
-      />
+      {filterDims.map(dim => (
+        <MultiSelectFilter
+          key={dim.col}
+          label={dim.label}
+          options={dim.values}
+          selected={dimensions[dim.col] ?? []}
+          onToggle={(value) => toggleDimension(dim.col, value)}
+        />
+      ))}
 
       {hasActive && (
         <button

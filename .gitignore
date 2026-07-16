@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
+
+# Local test / sample CSVs (not part of the app)
+/sample-*.csv

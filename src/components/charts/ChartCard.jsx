@@ -256,7 +256,7 @@ function reorderColumns(traces, headers, weights, from, to) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, onDuplicate, onDelete }) {
-  const { dateRange, regions, channels } = useFilterStore()
+  const { dateRange, dimensions } = useFilterStore()
   const [fullscreen,  setFullscreen]  = useState(false)
   const [hasOverflow, setHasOverflow] = useState(false)
   const [showAllCols, setShowAllCols] = useState(false)
@@ -279,8 +279,8 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
   }, [effectiveConfig])
 
   const { traces, layout } = useMemo(
-    () => aggregateData(rows, effectiveConfig, { dateRange, regions, channels }),
-    [rows, effectiveConfig, dateRange, regions, channels]
+    () => aggregateData(rows, effectiveConfig, { dateRange, dimensions }),
+    [rows, effectiveConfig, dateRange, dimensions]
   )
 
   // Base column metadata extracted from traces

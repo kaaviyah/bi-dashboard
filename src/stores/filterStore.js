@@ -1,25 +1,26 @@
 import { create } from 'zustand'
 
+// Filters are dataset-agnostic: a date range plus a map of
+// { columnKey: [selected values] } so the bar can filter on whatever
+// low-cardinality columns the active dataset actually has.
 const useFilterStore = create((set) => ({
-  dateRange: { from: '', to: '' },
-  regions:   [],
-  channels:  [],
+  dateRange:  { from: '', to: '' },
+  dimensions: {},
 
   setDateRange: (dateRange) => set({ dateRange }),
 
-  toggleRegion: (region) => set(state => ({
-    regions: state.regions.includes(region)
-      ? state.regions.filter(r => r !== region)
-      : [...state.regions, region],
-  })),
+  toggleDimension: (col, value) => set(state => {
+    const current = state.dimensions[col] ?? []
+    const next = current.includes(value)
+      ? current.filter(v => v !== value)
+      : [...current, value]
+    const dimensions = { ...state.dimensions }
+    if (next.length) dimensions[col] = next
+    else delete dimensions[col]
+    return { dimensions }
+  }),
 
-  toggleChannel: (channel) => set(state => ({
-    channels: state.channels.includes(channel)
-      ? state.channels.filter(c => c !== channel)
-      : [...state.channels, channel],
-  })),
-
-  clearFilters: () => set({ dateRange: { from: '', to: '' }, regions: [], channels: [] }),
+  clearFilters: () => set({ dateRange: { from: '', to: '' }, dimensions: {} }),
 }))
 
 export default useFilterStore

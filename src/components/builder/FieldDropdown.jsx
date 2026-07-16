@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import useAnchoredMenu from '../ui/useAnchoredMenu.js'
 
 const pillStyles = {
   indigo: 'bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100',
@@ -25,16 +27,9 @@ export default function FieldDropdown({
   value, onChange, options, placeholder,
   color = 'indigo', nullable = false, onClear,
 }) {
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, rect, anchorRef, menuRef } = useAnchoredMenu()
   const [search, setSearch] = useState('')
-  const ref = useRef(null)
   const inputRef = useRef(null)
-
-  useEffect(() => {
-    const fn = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', fn)
-    return () => document.removeEventListener('mousedown', fn)
-  }, [])
 
   useEffect(() => {
     if (open) { setSearch(''); setTimeout(() => inputRef.current?.focus(), 60) }
@@ -48,8 +43,9 @@ export default function FieldDropdown({
   const pill = pillStyles[color] ?? pillStyles.indigo
 
   return (
-    <div ref={ref} className="relative inline-flex items-center gap-1">
+    <div className="relative inline-flex items-center gap-1">
       <button
+        ref={anchorRef}
         type="button"
         onClick={() => setOpen(o => !o)}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-semibold transition-all duration-150 cursor-pointer ${
@@ -77,8 +73,12 @@ export default function FieldDropdown({
         </button>
       )}
 
-      {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 bg-white rounded-xl shadow-xl border border-stone-100 w-[220px] overflow-hidden">
+      {open && rect && createPortal(
+        <div
+          ref={menuRef}
+          style={{ position: 'fixed', left: rect.left, top: rect.top, zIndex: 9999 }}
+          className="bg-white rounded-xl shadow-xl border border-stone-100 w-[220px] overflow-hidden"
+        >
           {options.length > 5 && (
             <div className="px-3 pt-2.5 pb-1.5 border-b border-stone-100">
               <input
@@ -109,7 +109,8 @@ export default function FieldDropdown({
               <p className="px-4 py-3 text-xs text-stone-400">No matches</p>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

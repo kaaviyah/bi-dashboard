@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import Button from '../ui/Button.jsx'
+import useAnchoredMenu from '../ui/useAnchoredMenu.js'
 import FieldDropdown from './FieldDropdown.jsx'
 import ChartTypePicker from './ChartTypePicker.jsx'
 import LivePreview from './LivePreview.jsx'
@@ -15,11 +17,12 @@ const AGG_OPTIONS = [
 ]
 
 function AggPicker({ value, onChange }) {
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, rect, anchorRef, menuRef } = useAnchoredMenu()
   const selected = AGG_OPTIONS.find(a => a.value === value) ?? AGG_OPTIONS[0]
   return (
     <div className="relative inline-block">
       <button
+        ref={anchorRef}
         type="button"
         onClick={() => setOpen(o => !o)}
         className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 rounded-xl text-sm font-semibold transition-all cursor-pointer"
@@ -27,8 +30,12 @@ function AggPicker({ value, onChange }) {
         {selected.label}
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><polyline points="6 9 12 15 18 9" /></svg>
       </button>
-      {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 bg-white rounded-xl shadow-xl border border-stone-100 py-1 w-[130px]">
+      {open && rect && createPortal(
+        <div
+          ref={menuRef}
+          style={{ position: 'fixed', left: rect.left, top: rect.top, zIndex: 9999 }}
+          className="bg-white rounded-xl shadow-xl border border-stone-100 py-1 w-[130px]"
+        >
           {AGG_OPTIONS.map(a => (
             <button
               key={a.value}
@@ -41,7 +48,8 @@ function AggPicker({ value, onChange }) {
               {a.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

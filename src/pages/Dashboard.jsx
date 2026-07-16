@@ -31,6 +31,7 @@ export default function Dashboard() {
   const navigate  = useNavigate()
   const { addChart, removeChart, duplicateChart, updateChart, updateLayout } = useDashboardStore()
   const rows      = useDataStore(s => s.rows)
+  const columns   = useDataStore(s => s.columns)
   const dashboard = useDashboardStore(s => s.dashboards.find(d => d.id === id))
 
   const [editMode,     setEditMode]     = useState(false)
@@ -41,7 +42,7 @@ export default function Dashboard() {
   const openEditChart = (config) => { setEditingChart(config); setBuilderOpen(true) }
   const closeBuilder  = () => { setBuilderOpen(false); setEditingChart(null) }
 
-  const kpis = useMemo(() => computeKpis(rows), [rows])
+  const kpis = useMemo(() => computeKpis(rows, columns), [rows, columns])
 
   if (!dashboard) {
     return (
@@ -60,9 +61,14 @@ export default function Dashboard() {
   return (
     <div>
       {/* KPI Row */}
-      <div className="grid grid-cols-4 gap-4 mb-5">
-        {kpis.map(kpi => <KpiCard key={kpi.label} {...kpi} />)}
-      </div>
+      {kpis.length > 0 && (
+        <div
+          className="grid gap-4 mb-5"
+          style={{ gridTemplateColumns: `repeat(${Math.min(4, kpis.length)}, minmax(0, 1fr))` }}
+        >
+          {kpis.map(kpi => <KpiCard key={kpi.label} {...kpi} />)}
+        </div>
+      )}
 
       {/* Filter bar */}
       <FilterBar />

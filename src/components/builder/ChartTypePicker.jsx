@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import useAnchoredMenu from '../ui/useAnchoredMenu.js'
 
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
 
@@ -82,21 +83,15 @@ export { CHART_TYPES }
  * Opens a 3×2 icon grid on click.
  */
 export default function ChartTypePicker({ value, onChange }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    const fn = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', fn)
-    return () => document.removeEventListener('mousedown', fn)
-  }, [])
+  const { open, setOpen, rect, anchorRef, menuRef } = useAnchoredMenu()
 
   const current = CHART_TYPES.find(t => t.value === value) ?? CHART_TYPES[0]
   const { Icon } = current
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div className="relative inline-block">
       <button
+        ref={anchorRef}
         type="button"
         onClick={() => setOpen(o => !o)}
         className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-sm font-semibold transition-all duration-150 cursor-pointer"
@@ -108,8 +103,12 @@ export default function ChartTypePicker({ value, onChange }) {
         </svg>
       </button>
 
-      {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 bg-white rounded-xl shadow-xl border border-stone-100 p-2 grid grid-cols-3 gap-1 w-[192px]">
+      {open && rect && createPortal(
+        <div
+          ref={menuRef}
+          style={{ position: 'fixed', left: rect.left, top: rect.top, zIndex: 9999 }}
+          className="bg-white rounded-xl shadow-xl border border-stone-100 p-2 grid grid-cols-3 gap-1 w-[192px]"
+        >
           {CHART_TYPES.map(({ value: v, label, Icon: TIcon }) => (
             <button
               key={v}
@@ -125,7 +124,8 @@ export default function ChartTypePicker({ value, onChange }) {
               {label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

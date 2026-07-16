@@ -1,5 +1,7 @@
 // ALL aggregation lives here. Components call these functions; no math in JSX.
 
+import { classifyColumns } from '../utils/columnClassifier.js'
+
 const COLORS = ['#6366F1', '#FB7185', '#34D399', '#FBBF24', '#38BDF8', '#A78BFA']
 
 // Table geometry — shared with ChartCard so the React header overlay lines up
@@ -11,12 +13,23 @@ export const TABLE_ROW_HEIGHT    = 44  // px per data row (cells.height)
 // ─── Filters ────────────────────────────────────────────────────────────────
 
 function applyFilters(rows, filters) {
-  if (!filters || !Object.keys(filters).length) return rows
+  if (!filters || !rows.length) return rows
+  const { dateRange, dimensions } = filters
+
+  const needDate = dateRange && (dateRange.from || dateRange.to)
+  const dateCol  = needDate ? findDateCol(rows) : null
+  const dimEntries = dimensions ? Object.entries(dimensions).filter(([, v]) => v && v.length) : []
+  if (!dateCol && !dimEntries.length) return rows
+
   return rows.filter(row => {
-    if (filters.dateRange?.from && row.date < filters.dateRange.from) return false
-    if (filters.dateRange?.to   && row.date > filters.dateRange.to)   return false
-    if (filters.regions?.length  && !filters.regions.includes(row.region))   return false
-    if (filters.channels?.length && !filters.channels.includes(row.channel)) return false
+    if (dateCol) {
+      const v = String(row[dateCol] ?? '')
+      if (dateRange.from && v < dateRange.from) return false
+      if (dateRange.to   && v > dateRange.to)   return false
+    }
+    for (const [col, sel] of dimEntries) {
+      if (!sel.includes(String(row[col]))) return false
+    }
     return true
   })
 }
@@ -280,31 +293,74 @@ export function aggregateData(rows, chartConfig, filters = {}) {
   return { traces, layout: buildLayout({ showLegend: true, barmode }) }
 }
 
+// ─── KPIs ─────────────────────────────────────────────────────────────────────
+
+const MONEY_RE = /(revenue|profit|cost|price|sales|amount|spend|value|budget|margin)/i
+const RATE_RE  = /(percent|pct|\brate\b|ratio|ctr|\bavg\b|average)/i
+
+// Find a date column to split "current vs previous period" on.
+function findDateCol(rows, columns) {
+  const cols = columns?.length ? columns : classifyColumns(rows)
+  const dateCol = cols.find(c => c.type === 'date')
+  return dateCol ? dateCol.col : null
+}
+
+// Split rows into recent-half vs prior-half by the date column's own range.
+function splitByDate(rows, dateCol) {
+  if (!dateCol) return null
+  const dates = [...new Set(rows.map(r => String(r[dateCol])))].sort()
+  if (dates.length < 2) return null
+  const boundary = dates[Math.floor(dates.length / 2)]
+  return {
+    current:  rows.filter(r => String(r[dateCol]) >= boundary),
+    previous: rows.filter(r => String(r[dateCol]) <  boundary),
+  }
+}
+
 /**
- * Computes the 4 KPI cards comparing the most recent 6 months to the prior 6 months.
+ * Computes up to 4 KPI cards for the active dataset.
+ *  - Sales schema (has revenue + units_sold): the curated Revenue/Profit/Units/AOV row.
+ *  - Any other dataset: totals (or averages for rate-like columns) of its numeric columns.
+ * The "vs prev period" trend splits on the data's own date range; when there's
+ * no usable date column, trend is null and the card hides the comparison.
  * Returns an array of { label, value, trend, format } objects.
  */
-export function computeKpis(rows) {
-  const midDate  = '2026-01-14'
-  const current  = rows.filter(r => r.date >= midDate)
-  const previous = rows.filter(r => r.date <  midDate)
+export function computeKpis(rows, columns) {
+  if (!rows.length) return []
+  const sample  = rows[0]
+  const dateCol = findDateCol(rows, columns)
+  const split   = splitByDate(rows, dateCol)
 
   const sumOf = (arr, col) => arr.reduce((s, r) => s + (Number(r[col]) || 0), 0)
-  const pct   = (cur, prev) => prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : 0
+  const avgOf = (arr, col) => (arr.length ? sumOf(arr, col) / arr.length : 0)
+  const pct   = (cur, prev) => (prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : null)
 
-  const curRev  = sumOf(current,  'revenue')
-  const prevRev = sumOf(previous, 'revenue')
-  const curPro  = sumOf(current,  'profit')
-  const prevPro = sumOf(previous, 'profit')
-  const curUni  = sumOf(current,  'units_sold')
-  const prevUni = sumOf(previous, 'units_sold')
-  const curAov  = current.length  ? curRev  / current.length  : 0
-  const prevAov = previous.length ? prevRev / previous.length : 0
+  // Curated KPIs for the built-in sales dataset
+  if ('revenue' in sample && 'units_sold' in sample) {
+    const cur  = split?.current  ?? rows
+    const prev = split?.previous ?? []
+    const trend = (a, b) => (split ? pct(a, b) : null)
+    const aov = (arr) => (arr.length ? sumOf(arr, 'revenue') / arr.length : 0)
+    return [
+      { label: 'Total Revenue',   value: sumOf(cur, 'revenue'),    trend: trend(sumOf(cur, 'revenue'),    sumOf(prev, 'revenue')),    format: 'currency' },
+      { label: 'Total Profit',    value: sumOf(cur, 'profit'),     trend: trend(sumOf(cur, 'profit'),     sumOf(prev, 'profit')),     format: 'currency' },
+      { label: 'Units Sold',      value: sumOf(cur, 'units_sold'), trend: trend(sumOf(cur, 'units_sold'), sumOf(prev, 'units_sold')), format: 'number'   },
+      { label: 'Avg Order Value', value: aov(cur),                 trend: trend(aov(cur),                 aov(prev)),                 format: 'currency' },
+    ]
+  }
 
-  return [
-    { label: 'Total Revenue',   value: curRev,  trend: pct(curRev,  prevRev),  format: 'currency' },
-    { label: 'Total Profit',    value: curPro,  trend: pct(curPro,  prevPro),  format: 'currency' },
-    { label: 'Units Sold',      value: curUni,  trend: pct(curUni,  prevUni),  format: 'number'   },
-    { label: 'Avg Order Value', value: curAov,  trend: pct(curAov,  prevAov),  format: 'currency' },
-  ]
+  // Generic KPIs for uploaded data — first 4 numeric columns
+  const numericCols = (columns?.length ? columns : classifyColumns(rows)).filter(c => c.type === 'number')
+  return numericCols.slice(0, 4).map(c => {
+    const useAvg = RATE_RE.test(c.col) || RATE_RE.test(c.label)
+    const agg    = useAvg ? avgOf : sumOf
+    const curV   = agg(split?.current ?? rows, c.col)
+    const prevV  = split ? agg(split.previous, c.col) : 0
+    return {
+      label:  `${useAvg ? 'Avg' : 'Total'} ${c.label}`,
+      value:  curV,
+      trend:  split ? pct(curV, prevV) : null,
+      format: MONEY_RE.test(c.col) ? 'currency' : 'number',
+    }
+  })
 }
