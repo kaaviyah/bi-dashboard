@@ -1,7 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import useDashboardStore from '../stores/dashboardStore.js'
 import useDataStore from '../stores/dataStore.js'
+import useFilterStore from '../stores/filterStore.js'
 import { computeKpis } from '../services/chartDataService.js'
 import KpiCard from '../components/charts/KpiCard.jsx'
 import FilterBar from '../components/dashboard/FilterBar.jsx'
@@ -32,7 +33,7 @@ function CheckIcon() {
 export default function Dashboard() {
   const { id }    = useParams()
   const navigate  = useNavigate()
-  const { addChart, removeChart, duplicateChart, updateChart, updateLayout } = useDashboardStore()
+  const { addChart, removeChart, updateChart, updateLayout } = useDashboardStore()
   const rows      = useDataStore(s => s.rows)
   const columns   = useDataStore(s => s.columns)
   const dashboard = useDashboardStore(s => s.dashboards.find(d => d.id === id))
@@ -40,12 +41,17 @@ export default function Dashboard() {
   const [editMode,     setEditMode]     = useState(false)
   const [builderOpen,  setBuilderOpen]  = useState(false)
   const [editingChart, setEditingChart] = useState(null)
+  const [cloningChart, setCloningChart] = useState(null)
 
-  const openAddChart  = () => { setEditingChart(null); setBuilderOpen(true) }
-  const openEditChart = (config) => { setEditingChart(config); setBuilderOpen(true) }
-  const closeBuilder  = () => { setBuilderOpen(false); setEditingChart(null) }
+  const openAddChart  = () => { setEditingChart(null); setCloningChart(null); setBuilderOpen(true) }
+  const openEditChart = (config) => { setCloningChart(null); setEditingChart(config); setBuilderOpen(true) }
+  const openClone     = (config) => { setEditingChart(null); setCloningChart(config); setBuilderOpen(true) }
+  const closeBuilder  = () => { setBuilderOpen(false); setEditingChart(null); setCloningChart(null) }
 
   const kpis = useMemo(() => computeKpis(rows, columns), [rows, columns])
+
+  const setAppliesTo = useFilterStore(s => s.setAppliesTo)
+  useEffect(() => { setAppliesTo([]) }, [id, setAppliesTo])
 
   if (!dashboard) {
     return (
@@ -70,7 +76,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <FilterBar />
+      <FilterBar charts={dashboard.charts} />
 
       <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
         <p className="text-sm text-stone-500">
@@ -106,7 +112,7 @@ export default function Dashboard() {
         onLayoutChange={l => updateLayout(id, l)}
         onEdit={openEditChart}
         onDelete={cid => removeChart(id, cid)}
-        onDuplicate={cid => duplicateChart(id, cid)}
+        onClone={openClone}
       />
 
       <SentenceBuilder
@@ -116,6 +122,7 @@ export default function Dashboard() {
         onAdd={config => addChart(id, config)}
         editConfig={editingChart}
         onSave={config => updateChart(id, config.id, config)}
+        cloneConfig={cloningChart}
       />
     </div>
   )

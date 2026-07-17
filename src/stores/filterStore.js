@@ -3,6 +3,7 @@ import { create } from 'zustand'
 const useFilterStore = create((set) => ({
   dateRange:  { from: '', to: '' },
   dimensions: {},
+  appliesTo:  [],
 
   setDateRange: (dateRange) => set({ dateRange }),
 
@@ -17,7 +18,15 @@ const useFilterStore = create((set) => ({
     return { dimensions }
   }),
 
-  clearFilters: () => set({ dateRange: { from: '', to: '' }, dimensions: {} }),
+  toggleTarget: (chartId) => set(state => ({
+    appliesTo: state.appliesTo.includes(chartId)
+      ? state.appliesTo.filter(id => id !== chartId)
+      : [...state.appliesTo, chartId],
+  })),
+
+  setAppliesTo: (ids) => set({ appliesTo: ids }),
+
+  clearFilters: () => set({ dateRange: { from: '', to: '' }, dimensions: {}, appliesTo: [] }),
 }))
 
 export default useFilterStore

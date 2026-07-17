@@ -225,8 +225,8 @@ function reorderColumns(traces, headers, weights, from, to) {
   return { newTraces, newHeaders, newWeights }
 }
 
-export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, onDuplicate, onDelete }) {
-  const { dateRange, dimensions } = useFilterStore()
+export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, onClone, onDelete }) {
+  const { dateRange, dimensions, appliesTo } = useFilterStore()
   const [fullscreen,  setFullscreen]  = useState(false)
   const [hasOverflow, setHasOverflow] = useState(false)
   const [showAllCols, setShowAllCols] = useState(false)
@@ -255,9 +255,11 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
     setColOrderState(null)
   }, [effectiveConfig])
 
+  const inScope = appliesTo.length === 0 || appliesTo.includes(chartConfig.id)
+
   const { traces, layout } = useMemo(
-    () => aggregateData(rows, effectiveConfig, { dateRange, dimensions }),
-    [rows, effectiveConfig, dateRange, dimensions]
+    () => aggregateData(rows, effectiveConfig, inScope ? { dateRange, dimensions } : {}),
+    [rows, effectiveConfig, dateRange, dimensions, inScope]
   )
 
   const baseHeaders = useMemo(
@@ -367,7 +369,7 @@ export default function ChartCard({ title, chartConfig, rows, editMode, onEdit, 
               }
               items={[
                 { label: 'Edit',      onClick: onEdit },
-                { label: 'Duplicate', onClick: onDuplicate },
+                { label: 'Clone',     onClick: onClone },
                 { divider: true },
                 { label: 'Delete',    onClick: onDelete, danger: true },
               ]}

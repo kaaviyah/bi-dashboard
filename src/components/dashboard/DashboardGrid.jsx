@@ -14,7 +14,7 @@ export default function DashboardGrid({
   onLayoutChange,
   onEdit,
   onDelete,
-  onDuplicate,
+  onClone,
 }) {
   const didMount = useRef(false)
 
@@ -62,7 +62,7 @@ export default function DashboardGrid({
               editMode={false}
               onEdit={() => onEdit(config)}
               onDelete={() => onDelete(config.id)}
-              onDuplicate={() => onDuplicate(config.id)}
+              onClone={() => onClone(config)}
             />
           </div>
         ))}
@@ -93,7 +93,7 @@ export default function DashboardGrid({
             editMode={editMode}
             onEdit={() => onEdit(config)}
             onDelete={() => onDelete(config.id)}
-            onDuplicate={() => onDuplicate(config.id)}
+            onClone={() => onClone(config)}
           />
         </div>
       ))}

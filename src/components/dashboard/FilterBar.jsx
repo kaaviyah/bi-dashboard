@@ -12,6 +12,22 @@ function buildFilterDims(rows, columns) {
   return dims.sort((a, b) => a.values.length - b.values.length).slice(0, 4)
 }
 
+function Check() {
+  return (
+    <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="2 6 5 9 10 3" />
+    </svg>
+  )
+}
+
+function Chevron() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  )
+}
+
 function MultiSelectFilter({ label, options, selected, onToggle }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
@@ -41,9 +57,7 @@ function MultiSelectFilter({ label, options, selected, onToggle }) {
             {selected.length}
           </span>
         )}
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <Chevron />
       </button>
 
       {open && (
@@ -60,11 +74,7 @@ function MultiSelectFilter({ label, options, selected, onToggle }) {
                 <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                   checked ? 'bg-indigo-500 border-indigo-500' : 'border-stone-300'
                 }`}>
-                  {checked && (
-                    <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="2 6 5 9 10 3" />
-                    </svg>
-                  )}
+                  {checked && <Check />}
                 </span>
                 <span className="text-stone-700">{opt}</span>
               </button>
@@ -76,8 +86,72 @@ function MultiSelectFilter({ label, options, selected, onToggle }) {
   )
 }
 
-export default function FilterBar() {
-  const { dateRange, dimensions, setDateRange, toggleDimension, clearFilters } = useFilterStore()
+function ApplyToFilter({ charts, appliesTo, onToggle, onAll }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const fn = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', fn)
+    return () => document.removeEventListener('mousedown', fn)
+  }, [])
+
+  const scoped = appliesTo.length > 0
+  const label  = scoped ? `${appliesTo.length} chart${appliesTo.length !== 1 ? 's' : ''}` : 'All charts'
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl border transition-all cursor-pointer ${
+          scoped
+            ? 'bg-indigo-50 text-indigo-600 border-indigo-200'
+            : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300 hover:text-stone-700'
+        }`}
+      >
+        <span className="text-stone-400 font-normal">Apply to</span>
+        {label}
+        <Chevron />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-1.5 z-30 bg-white rounded-xl shadow-lg border border-stone-100 py-1 min-w-[220px] max-h-72 overflow-y-auto">
+          <button
+            type="button"
+            onClick={onAll}
+            className="w-full text-left px-3 py-2 text-sm flex items-center gap-2.5 hover:bg-stone-50 transition-colors cursor-pointer"
+          >
+            <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${!scoped ? 'bg-indigo-500 border-indigo-500' : 'border-stone-300'}`}>
+              {!scoped && <Check />}
+            </span>
+            <span className="text-stone-700 font-medium">All charts</span>
+          </button>
+          <div className="my-1 border-t border-stone-100" />
+          {charts.map(c => {
+            const checked = appliesTo.includes(c.id)
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onToggle(c.id)}
+                className="w-full text-left px-3 py-2 text-sm flex items-center gap-2.5 hover:bg-stone-50 transition-colors cursor-pointer"
+              >
+                <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-indigo-500 border-indigo-500' : 'border-stone-300'}`}>
+                  {checked && <Check />}
+                </span>
+                <span className="text-stone-700 truncate">{c.title}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function FilterBar({ charts = [] }) {
+  const { dateRange, dimensions, appliesTo, setDateRange, toggleDimension, toggleTarget, setAppliesTo, clearFilters } = useFilterStore()
   const rows    = useDataStore(s => s.rows)
   const columns = useDataStore(s => s.columns)
 
@@ -85,7 +159,8 @@ export default function FilterBar() {
   const hasDate    = useMemo(() => columns.some(c => c.type === 'date'), [columns])
 
   const activeCount = Object.values(dimensions).reduce((n, v) => n + v.length, 0)
-  const hasActive   = dateRange.from || dateRange.to || activeCount > 0
+  const hasActive   = dateRange.from || dateRange.to || activeCount > 0 || appliesTo.length > 0
+  const canScope    = charts.length >= 2
 
   if (!hasDate && filterDims.length === 0) return null
 
@@ -104,6 +179,18 @@ export default function FilterBar() {
           onToggle={(value) => toggleDimension(dim.col, value)}
         />
       ))}
+
+      {canScope && (
+        <>
+          <div className="w-px h-4 bg-stone-200 shrink-0" />
+          <ApplyToFilter
+            charts={charts}
+            appliesTo={appliesTo}
+            onToggle={toggleTarget}
+            onAll={() => setAppliesTo([])}
+          />
+        </>
+      )}
 
       {hasActive && (
         <button

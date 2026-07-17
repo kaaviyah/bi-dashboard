@@ -124,15 +124,6 @@ const useDashboardStore = create((set, get) => ({
     })
   },
 
-  duplicateChart: (dashboardId, chartId) => {
-    const dashboard = get().dashboards.find(d => d.id === dashboardId)
-    if (!dashboard) return
-    const original = dashboard.charts.find(c => c.id === chartId)
-    if (!original) return
-    const copy = { ...original, id: `chart-${Date.now()}`, title: `${original.title} (copy)` }
-    get().addChart(dashboardId, copy)
-  },
-
   updateChart: (dashboardId, chartId, chartConfig) => {
     set(state => {
       const dashboards = state.dashboards.map(d => {

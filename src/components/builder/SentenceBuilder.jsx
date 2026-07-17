@@ -63,27 +63,44 @@ function autoTitle(config, columns) {
 
 const EMPTY = { type: 'bar', measure: '', groupBy: '', splitBy: null, agg: 'sum', title: '' }
 
-export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig, onSave }) {
+function sameDefinition(a, b) {
+  return a.type === b.type &&
+    a.measure === b.measure &&
+    (a.groupBy ?? null) === (b.groupBy ?? null) &&
+    (a.splitBy ?? null) === (b.splitBy ?? null) &&
+    (a.agg ?? 'sum') === (b.agg ?? 'sum') &&
+    (a.dateGranularity ?? null) === (b.dateGranularity ?? null)
+}
+
+export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig, onSave, cloneConfig }) {
   const [config,   setConfig]   = useState(EMPTY)
   const [addError, setAddError] = useState(null)
+  const [titleTouched, setTitleTouched] = useState(false)
 
   const columns    = useMemo(() => classifyColumns(rows), [rows])
   const measures   = useMemo(() => getMeasures(columns),   [columns])
   const dimensions = useMemo(() => getDimensions(columns), [columns])
 
   const isEditing = Boolean(editConfig)
+  const isCloning = Boolean(cloneConfig)
+  const source    = editConfig ?? cloneConfig
 
   useEffect(() => {
     if (!open) return
     setAddError(null)
-    if (editConfig) {
-      setConfig({ ...EMPTY, ...editConfig, splitBy: editConfig.splitBy ?? null })
+    if (source) {
+      const cfg = { ...EMPTY, ...source, splitBy: source.splitBy ?? null }
+      setConfig(cfg)
+      // Treat the title as "custom" only if it differs from what we'd auto-generate;
+      // otherwise let it keep following the config (so a cloned/edited chart renames itself).
+      setTitleTouched(Boolean(source.title) && source.title !== autoTitle(cfg, columns))
     } else {
       setConfig({
         ...EMPTY,
         measure: measures[0]?.col  ?? '',
         groupBy: dimensions[0]?.col ?? '',
       })
+      setTitleTouched(false)
     }
   }, [open])
 
@@ -91,7 +108,9 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
 
   const isReady       = Boolean(config.measure && config.groupBy)
   const isTable       = config.type === 'table'
-  const resolvedTitle = config.title || (isReady ? autoTitle(config, columns) : '')
+  const autoName      = isReady ? autoTitle(config, columns) : ''
+  // Title follows the config live, unless the user has typed their own.
+  const resolvedTitle = (titleTouched && config.title.trim()) ? config.title : autoName
 
   const handleAdd = () => {
     if (!isReady) return
@@ -103,6 +122,10 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
     if (isEditing) {
       onSave?.(finalConfig)
       onClose()
+      return
+    }
+    if (isCloning && sameDefinition(config, cloneConfig)) {
+      setAddError('Change at least one thing — measure, grouping, split, or chart type — to clone this chart.')
       return
     }
     const result = onAdd(finalConfig)
@@ -131,8 +154,8 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
 
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-stone-100 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-stone-900 leading-tight">{isEditing ? 'Edit chart' : 'Add a chart'}</h2>
-            <p className="text-sm text-stone-500 mt-0.5">Describe what you want to see — no SQL, no code</p>
+            <h2 className="text-lg font-bold text-stone-900 leading-tight">{isEditing ? 'Edit chart' : isCloning ? 'Clone chart' : 'Add a chart'}</h2>
+            <p className="text-sm text-stone-500 mt-0.5">{isCloning ? 'Change at least one thing to create a variation of this chart' : 'Describe what you want to see — no SQL, no code'}</p>
           </div>
           <button
             type="button"
@@ -215,8 +238,8 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
               </label>
               <input
                 type="text"
-                value={config.title}
-                onChange={e => update('title', e.target.value)}
+                value={titleTouched ? config.title : autoName}
+                onChange={e => { setTitleTouched(true); update('title', e.target.value) }}
                 placeholder={isReady ? autoTitle(config, columns) : 'e.g. Revenue by Region'}
                 className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-xl text-stone-800 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300 transition"
               />
@@ -245,7 +268,7 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
         <div className="flex items-center justify-between px-6 py-4 border-t border-stone-100 shrink-0 bg-white">
           <button
             type="button"
-            onClick={() => { setConfig({ ...EMPTY, measure: measures[0]?.col ?? '', groupBy: dimensions[0]?.col ?? '' }); setAddError(null) }}
+            onClick={() => { setConfig({ ...EMPTY, measure: measures[0]?.col ?? '', groupBy: dimensions[0]?.col ?? '' }); setTitleTouched(false); setAddError(null) }}
             className="text-sm text-stone-400 hover:text-stone-600 transition-colors cursor-pointer"
           >
             Reset
@@ -270,7 +293,7 @@ export default function SentenceBuilder({ open, onClose, rows, onAdd, editConfig
                   <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
               )}
-              {isEditing ? 'Save changes' : 'Add to dashboard'}
+              {isEditing ? 'Save changes' : isCloning ? 'Add clone' : 'Add to dashboard'}
             </Button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import useDashboardStore from '../../stores/dashboardStore.js'
 
 const staticTitles = {
@@ -19,6 +19,7 @@ function PencilIcon() {
 export default function TopBar({ onMenu }) {
   const { pathname } = useLocation()
   const renameDashboard = useDashboardStore(s => s.renameDashboard)
+  const navigate = useNavigate()
 
   const isDashboard = pathname.startsWith('/dashboard/')
   const dashboardId = isDashboard ? pathname.split('/')[2] : null
@@ -55,6 +56,20 @@ export default function TopBar({ onMenu }) {
           <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
         </svg>
       </button>
+
+      {isDashboard && (
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          title="Back to dashboards"
+          className="-ml-1 flex items-center gap-1 pl-1 pr-2 py-1.5 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer shrink-0"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" />
+          </svg>
+          <span className="hidden sm:inline text-sm font-medium"></span>
+        </button>
+      )}
 
       {editing ? (
         <input
